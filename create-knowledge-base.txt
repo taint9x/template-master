@@ -1,0 +1,90 @@
+# create-knowledge-base.ps1
+# Script tao cau truc folder cho Knowledge Base (Windows PoC)
+#
+# Cach chay:
+#   .\create-knowledge-base.ps1
+#   .\create-knowledge-base.ps1 -Root "D:\knowledge-base" -Units "unit1","unit4","unit5"
+#
+# De them project moi sau nay, chi can chay lai voi -Units day du:
+#   .\create-knowledge-base.ps1 -Root "C:\knowledge-base" -Units "unit1","unit4","unit7"
+
+param(
+    [string]$Root  = "C:\knowledge-base",
+    [string[]]$Units = @("unit1", "unit4")
+)
+
+$dept         = "department"
+$rawSources   = @("jira", "azure-devops", "sharepoint", "backlog", "teams", "slack")
+$domains      = @("planning", "requirements", "design", "quality", "communication", "retrospective", "evaluation", "sharing")
+$deptFolders  = @("sharing", "training", "onboarding", "1on1-meetings")
+
+# ── helpers ────────────────────────────────────────────────────────────────────
+
+function New-Dir($path) {
+    if (-not (Test-Path $path)) {
+        New-Item -ItemType Directory -Path $path -Force | Out-Null
+        Write-Host "  [+] $path"
+    }
+}
+
+function New-Manifest($folder, $layer, $project) {
+    $file = Join-Path $folder "_MANIFEST.json"
+    if (-not (Test-Path $file)) {
+        @{
+            project      = $project
+            layer        = $layer
+            last_updated = (Get-Date -Format "yyyy-MM-ddTHH:mm:ss")
+            entries      = @()
+        } | ConvertTo-Json -Depth 3 | Set-Content -Path $file -Encoding UTF8
+        Write-Host "  [M] $file"
+    }
+}
+
+# ── 01_raw ─────────────────────────────────────────────────────────────────────
+
+Write-Host "`n=== 01_raw ==="
+foreach ($unit in $Units) {
+    foreach ($src in $rawSources) {
+        New-Dir (Join-Path $Root "01_raw\$dept\$unit\$src")
+    }
+    New-Manifest (Join-Path $Root "01_raw\$dept\$unit") "raw" $unit
+}
+# _dept
+foreach ($src in @("sharepoint", "teams")) {
+    New-Dir (Join-Path $Root "01_raw\$dept\_dept\$src")
+}
+New-Dir (Join-Path $Root "01_raw\$dept\_dept\1on1-meetings")
+New-Manifest (Join-Path $Root "01_raw\$dept\_dept") "raw" "_dept"
+
+# ── 02_standardized ────────────────────────────────────────────────────────────
+
+Write-Host "`n=== 02_standardized ==="
+foreach ($unit in $Units) {
+    foreach ($d in $domains) {
+        New-Dir (Join-Path $Root "02_standardized\$dept\$unit\$d")
+    }
+    New-Manifest (Join-Path $Root "02_standardized\$dept\$unit") "standardized" $unit
+}
+foreach ($d in $deptFolders) {
+    New-Dir (Join-Path $Root "02_standardized\$dept\_dept\$d")
+}
+New-Manifest (Join-Path $Root "02_standardized\$dept\_dept") "standardized" "_dept"
+
+# ── 03_knowledge ───────────────────────────────────────────────────────────────
+
+Write-Host "`n=== 03_knowledge ==="
+foreach ($unit in $Units) {
+    foreach ($d in $domains) {
+        New-Dir (Join-Path $Root "03_knowledge\$dept\$unit\$d")
+    }
+}
+foreach ($d in $deptFolders) {
+    New-Dir (Join-Path $Root "03_knowledge\$dept\_dept\$d")
+}
+
+# ── done ───────────────────────────────────────────────────────────────────────
+
+Write-Host "`nDone! Knowledge base created at: $Root"
+Write-Host ""
+Write-Host "Them project moi sau nay:"
+Write-Host "  .\create-knowledge-base.ps1 -Root '$Root' -Units 'unit1','unit4','unit5'"
